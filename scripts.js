@@ -1,13 +1,11 @@
 // ==========================================================================
-// 1. CONTROLE DE LICENÇA E ACESSO (Inserido no topo do arquivo)
+// 1. CONTROLE DE LICENÇA E ACESSO
 // ==========================================================================
-// Lista de chaves válidas que você pode fornecer aos seus amigos/clientes
 const CHAVES_VALIDAS = ["SINTAXE-2026-OK", "TESTE-AMIGO-01", "GASTO-PRO-2026"];
 
 function verificarLicenca() {
     let licencaAtiva = localStorage.getItem('chave_licenca_gasto_foto');
 
-    // Se o usuário ainda não tiver uma chave salva, solicita o código
     if (!CHAVES_VALIDAS.includes(licencaAtiva)) {
         const chaveInserida = prompt("🔐 Bem-vindo ao Gasto na Foto!\nPor favor, insira a sua chave de acesso:");
 
@@ -16,7 +14,6 @@ function verificarLicenca() {
             alert("✅ Licença ativada com sucesso!");
         } else {
             alert("❌ Chave inválida. Entre em contato para obter acesso.");
-            // Bloqueia a interface se a chave for incorreta
             document.body.innerHTML = `
                 <div style="text-align: center; color: #ffffff; padding: 50px; font-family: sans-serif;">
                     <h2>🔒 Acesso Restrito</h2>
@@ -30,7 +27,6 @@ function verificarLicenca() {
     return true;
 }
 
-// Executa a verificação no exato momento em que a página carrega
 window.addEventListener('DOMContentLoaded', () => {
     verificarLicenca();
 });
@@ -43,10 +39,45 @@ let quantidadeComprovantes = 0;
 let historicoNotas = [];
 
 // ==========================================================================
-// 3. LEITURA DE FOTO COM INTELIGÊNCIA ARTIFICIAL (Puter.js)
+// 3. FUNÇÃO DE COMPRESSÃO DE IMAGEM PARA CELULARES (Reduz o peso da foto)
+// ==========================================================================
+function redimensionarImagem(arquivo, larguraMaxima = 1024) {
+    return new Promise((resolve, reject) => {
+        const leitor = new FileReader();
+        leitor.readAsDataURL(arquivo);
+        leitor.onload = (evento) => {
+            const img = new Image();
+            img.src = evento.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let largura = img.width;
+                let altura = img.height;
+
+                // Redimensiona mantendo a proporção original
+                if (largura > larguraMaxima) {
+                    altura = Math.round((altura * larguraMaxima) / largura);
+                    largura = larguraMaxima;
+                }
+
+                canvas.width = largura;
+                canvas.height = altura;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, largura, altura);
+
+                // Exporta como JPEG leve com 70% de qualidade
+                resolve(canvas.toDataURL('image/jpeg', 0.7));
+            };
+            img.onerror = (erro) => reject(erro);
+        };
+        leitor.onerror = (erro) => reject(erro);
+    });
+}
+
+// ==========================================================================
+// 4. LEITURA DE FOTO COM INTELIGÊNCIA ARTIFICIAL
 // ==========================================================================
 async function lerFoto(event) {
-    // Garante que o aplicativo só funciona se a licença estiver gravada
     if (!localStorage.getItem('chave_licenca_gasto_foto')) {
         alert("Licença necessária para processar imagens.");
         return;
@@ -55,14 +86,12 @@ async function lerFoto(event) {
     const arquivo = event.target.files[0];
     if (!arquivo) return;
 
-    // Feedback visual na tela enquanto a IA processa a imagem
     document.querySelector('.total-gasto').innerText = "Lendo nota...";
 
     try {
-        // Converte a imagem enviada para Base64
-        const imagemBase64 = await converterParaBase64(arquivo);
+        // Redimensiona e comprime a foto tirada no celular para economizar recursos
+        const imagemBase64 = await redimensionarImagem(arquivo, 1024);
 
-        // Prompt de instrução para o modelo de visão computacional
         const promptIA = `
             Analise esta imagem de comprovante/nota fiscal (mesmo que esteja invertida ou de cabeça para baixo).
             Extraia os dados e responda EXCLUSIVAMENTE em formato JSON com a seguinte estrutura sem formatação markdown:
@@ -76,20 +105,17 @@ async function lerFoto(event) {
             }
         `;
 
-        // Chamada à API da Puter.js
-        const resposta = await puter.ai.chat(promptIA, imagemBase64, { model: 'gpt-4o' });
+        // Chamada adaptada à API Puter.js
+        const resposta = await puter.ai.chat(promptIA, imagemBase64);
         
-        // Limpa possíveis marcações de markdown da resposta
         const textoLimpo = resposta.toString().replace(/```json|```/g, '').trim();
         const dadosNota = JSON.parse(textoLimpo);
 
         const valorRealNota = parseFloat(dadosNota.totalNota) || 0;
 
-        // Soma o valor real lido ao acumulador global
         totalGasto += valorRealNota;
         quantidadeComprovantes += 1;
 
-        // Guarda os dados para emissão do relatório em PDF
         historicoNotas.push({
             id: quantidadeComprovantes,
             estabelecimento: dadosNota.estabelecimento || "Estabelecimento Não Identificado",
@@ -100,27 +126,15 @@ async function lerFoto(event) {
             totalNota: valorRealNota
         });
 
-        // Atualiza a tela com o novo valor somado
         atualizarTela();
 
     } catch (erro) {
         console.error("Erro ao ler o comprovante:", erro);
-        alert("Não foi possível ler esta imagem. Tente fotografar com mais clareza.");
+        alert("Ocorreu um erro no servidor de IA ou a foto ficou muito pesada. Tente novamente.");
         atualizarTela();
     }
 }
 
-// Converte a imagem escolhida em uma string Base64 para a IA
-function converterParaBase64(arquivo) {
-    return new Promise((resolve, reject) => {
-        const leitor = new FileReader();
-        leitor.onload = () => resolve(leitor.result);
-        leitor.onerror = (erro) => reject(erro);
-        leitor.readAsDataURL(arquivo);
-    });
-}
-
-// Atualiza o valor e a contagem na interface da aplicação
 function atualizarTela() {
     const totalFormatado = totalGasto.toLocaleString('pt-BR', {
         style: 'currency',
@@ -137,7 +151,7 @@ function atualizarTela() {
 }
 
 // ==========================================================================
-// 4. EMISSÃO DO RELATÓRIO GERAL EM PDF
+// 5. EMISSÃO DO RELATÓRIO GERAL EM PDF
 // ==========================================================================
 function gerarRelatorioPDF() {
     if (historicoNotas.length === 0) {
