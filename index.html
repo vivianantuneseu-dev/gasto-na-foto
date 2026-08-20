@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- VÍNCULO DO MANIFESTO E ÍCONE DO APLICATIVO -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <meta name="theme-color" content="#0f766e">
+    
+    <!-- BIBLIOTECA PUTER.JS CORRIGIDA -->
+    <script src="https://js.puter.com/v2/"></script>
+    
+    <title>GASTO DA FOTO</title>
+</head>
+
+<body>
+
+    <div>
+        <h1>📸 Gasto na Foto</h1>
+        <p class="topo">Fotografe o comprovante. A IA anota pra você.</p>
+    </div>
+
+    <div class="caixa-total">
+        <p>Total gasto</p>
+        <h2 class="total-gasto">R$ 0,00</h2>
+        <p class="comprovantes-lidos">0 comprovantes lidos</p>
+    </div>
+
+    <label class="label-upload">
+        🧾 Toque para fotografar o comprovante
+        <!-- CORREÇÃO: Passamos (event) dentro do onchange -->
+        <input class="foto" onchange="lerFoto(event)" type="file" accept="image/*">
+    </label>
+
+    <button onclick="gerarRelatorioPDF()" class="btn-pdf">
+        📄 Gerar Relatório Geral em PDF
+    </button>
+
+    <!-- BIBLIOTECAS E SCRIPTS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="scripts.js"></script>
+
+    <!-- REGISTRO DO SERVICE WORKER PARA PERMITIR INSTALAÇÃO -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('Aplicativo pronto para instalação!'))
+                .catch((erro) => console.log('Erro ao registrar Service Worker:', erro));
+        }
+    </script>
+</body>
+
+</html>
